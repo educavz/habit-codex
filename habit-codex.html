@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Habit Codex</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#0d0b08;color:#e8e0d0;font-family:'Crimson Pro',serif;}
+  ::-webkit-scrollbar{width:4px;}
+  ::-webkit-scrollbar-track{background:#0d0d0d;}
+  ::-webkit-scrollbar-thumb{background:#2a2520;}
+  .view-anim{animation:fadeSlide 0.3s ease;}
+  @keyframes fadeSlide{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:translateY(0);}}
+  button:hover{opacity:0.8;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+const HABITS = [
+  { id: "ejercicio",     label: "Ejercicio",      icon: "⚡", category: "cuerpo", color: "#c8a96e" },
+  { id: "agua",          label: "Agua",            icon: "◈",  category: "cuerpo", color: "#6eb5c8" },
+  { id: "sueno",         label: "Sueño",           icon: "◐",  category: "cuerpo", color: "#9b8fc8" },
+  { id: "meditacion",    label: "Meditación",      icon: "◎",  category: "cuerpo", color: "#c8b96e" },
+  { id: "lectura",       label: "Lectura",         icon: "▣",  category: "mente",  color: "#6ec8a0" },
+  { id: "estudio",       label: "Estudio",         icon: "◆",  category: "mente",  color: "#c86e6e" },
+  { id: "productividad", label: "Productividad",   icon: "▲",  category: "mente",  color: "#c8906e" },
+];
+
+const DAYS_ES   = ["L","M","X","J","V","S","D"];
+const MONTHS_ES   = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+const MONTHS_FULL = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const DAY_NAMES   = ["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+
+function toKey(date){ return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`; }
+
+function getWeekDates(ref){
+  const d=new Date(ref), day=d.getDay(), diff=day===0?-6:1-day;
+  d.setDate(d.getDate()+diff);
+  return Array.from({length:7},(_,i)=>{ const n=new Date(d); n.setDate(d.getDate()+i); return n; });
+}
+
+function getMonthDates(y,m){
+  const days=[],d=new Date(y,m,1);
+  while(d.getMonth()===m){ days.push(new Date(d)); d.setDate(d.getDate()+1); }
+  return days;
+}
+
+function App(){
+  const today=new Date();
+  const [view,setView]=useState("diario");
+  const [data,setData]=useState({});
+  const [currentDate,setCurrentDate]=useState(new Date(today));
+  const [currentMonth,setCurrentMonth]=useState(today.getMonth());
+  const [currentYear,setCurrentYear]=useState(today.getFullYear());
+  const [animKey,setAnimKey]=useState(0);
+
+  useEffect(()=>{ try{ const s=localStorage.getItem("habitcodex_v3"); if(s) setData(JSON.parse(s)); }catch{} },[]);
+  useEffect(()=>{ try{ localStorage.setItem("habitcodex_v3",JSON.stringify(data)); }catch{} },[data]);
+
+  const toggle=(dk,hid)=> setData(p=>({...p,[dk]:{...p[dk],[hid]:!p[dk]?.[hid]}}));
+  const done=(dk,hid)=>!!(data[dk]?.[hid]);
+  const dayScore=(dk)=>Math.round(HABITS.filter(h=>done(dk,h.id)).length/HABITS.length*100);
+  const switchView=(v)=>{ setView(v); setAnimKey(k=>k+1); };
+  const todayKey=toKey(today);
+  const weekDates=getWeekDates(currentDate);
+
+  /* ── DAILY ── */
+  const DailyView=()=>{
+    const dk=toKey(currentDate), score=dayScore(dk), isT=dk===todayKey;
+    const circ=2*Math.PI*52;
+    return(
+      <div style={S.view}>
+        <div style={S.nav}>
+          <button style={S.navBtn} onClick={()=>{const d=new Date(currentDate);d.setDate(d.getDate()-1);setCurrentDate(d);}}>‹</button>
+          <div style={{textAlign:"center"}}>
+            <div style={{...S.dateLabel,color:isT?"#c8a96e":"#e8e0d0"}}>{isT?"Hoy":DAY_NAMES[currentDate.getDay()]}</div>
+            <div style={S.dateSub}>{currentDate.getDate()} {MONTHS_FULL[currentDate.getMonth()]} {currentDate.getFullYear()}</div>
+          </div>
+          <button style={S.navBtn} onClick={()=>{const d=new Date(currentDate);d.setDate(d.getDate()+1);setCurrentDate(d);}}>›</button>
+        </div>
+        <div style={{display:"flex",justifyContent:"center",margin:"0 0 24px"}}>
+          <svg width="120" height="120" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" fill="none" stroke="#1e1e1e" strokeWidth="8"/>
+            <circle cx="60" cy="60" r="52" fill="none" stroke="#c8a96e" strokeWidth="8"
+              strokeDasharray={`${(score/100)*circ} ${circ}`} strokeLinecap="round"
+              transform="rotate(-90 60 60)" style={{transition:"stroke-dasharray 0.6s ease"}}/>
+            <text x="60" y="56" textAnchor="middle" fill="#e8e0d0" fontSize="22" fontFamily="'Cormorant Garamond',serif" fontWeight="600">{score}%</text>
+            <text x="60" y="74" textAnchor="middle" fill="#6b6458" fontSize="10" fontFamily="'Cormorant Garamond',serif">completado</text>
+          </svg>
+        </div>
+        {["cuerpo","mente"].map(cat=>(
+          <div key={cat} style={{marginBottom:20}}>
+            <div style={S.catLabel}>— {cat==="cuerpo"?"CUERPO":"MENTE"}</div>
+            {HABITS.filter(h=>h.category===cat).map(h=>{
+              const d2=done(dk,h.id);
+              return(
+                <div key={h.id} style={{...S.habitRow,borderColor:d2?h.color+"40":"#2a2520"}} onClick={()=>toggle(dk,h.id)}>
+                  <span style={{width:28,textAlign:"center",color:d2?h.color:"#3a3530",fontSize:18}}>{h.icon}</span>
+                  <span style={{flex:1,fontSize:15,fontFamily:"'Cormorant Garamond',serif",color:d2?"#e8e0d0":"#5a524a"}}>{h.label}</span>
+                  <div style={{...S.check,background:d2?h.color:"transparent",borderColor:d2?h.color:"#3a3530"}}>
+                    {d2&&<span style={{color:"#0d0d0d",fontSize:12,fontWeight:700}}>✓</span>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  /* ── WEEKLY ── */
+  const WeeklyView=()=>{
+    const scores=weekDates.map(d=>dayScore(toKey(d)));
+    const avg=Math.round(scores.reduce((a,b)=>a+b,0)/7);
+    return(
+      <div style={S.view}>
+        <div style={S.nav}>
+          <button style={S.navBtn} onClick={()=>{const d=new Date(currentDate);d.setDate(d.getDate()-7);setCurrentDate(d);}}>‹</button>
+          <div style={{textAlign:"center"}}>
+            <div style={S.dateLabel}>Semana</div>
+            <div style={S.dateSub}>{weekDates[0].getDate()} {MONTHS_ES[weekDates[0].getMonth()]} — {weekDates[6].getDate()} {MONTHS_ES[weekDates[6].getMonth()]}</div>
+          </div>
+          <button style={S.navBtn} onClick={()=>{const d=new Date(currentDate);d.setDate(d.getDate()+7);setCurrentDate(d);}}>›</button>
+        </div>
+        <div style={{textAlign:"center",marginBottom:16}}>
+          <span style={{color:"#c8a96e",fontFamily:"'Cormorant Garamond',serif",fontSize:32,fontWeight:600}}>{avg}%</span>
+          <span style={{color:"#5a524a",fontSize:12,marginLeft:8}}>promedio semanal</span>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4,marginBottom:24}}>
+          {weekDates.map((d,di)=>{
+            const dk=toKey(d),isT=dk===todayKey,sc=scores[di];
+            return(
+              <div key={di} style={{display:"flex",flexDirection:"column",alignItems:"center",padding:"8px 4px",borderRadius:6,background:isT?"#1a1712":"transparent"}}>
+                <div style={{fontSize:10,letterSpacing:"0.1em",color:isT?"#c8a96e":"#4a4238",marginBottom:4}}>{DAYS_ES[di]}</div>
+                <div style={{color:isT?"#c8a96e":"#3a3530",fontSize:11,marginBottom:8,fontFamily:"'Cormorant Garamond',serif"}}>{d.getDate()}</div>
+                <div style={{width:24,height:60,background:"#161412",borderRadius:3,display:"flex",flexDirection:"column",justifyContent:"flex-end",overflow:"hidden"}}>
+                  <div style={{width:"100%",height:`${sc}%`,background:isT?"#c8a96e":"#3a3530",borderRadius:3,transition:"height 0.6s ease"}}/>
+                </div>
+                <div style={{color:"#5a524a",fontSize:10,marginTop:4}}>{sc}%</div>
+                {HABITS.map(h=>(
+                  <div key={h.id} style={{width:7,height:7,borderRadius:"50%",marginTop:3,cursor:"pointer",background:done(dk,h.id)?h.color:"#1e1a16",border:`1px solid ${done(dk,h.id)?h.color:"#2a2520"}`}}
+                    onClick={()=>toggle(dk,h.id)} title={h.label}/>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+        <div style={S.catLabel}>— RESUMEN POR HÁBITO</div>
+        {HABITS.map(h=>{
+          const count=weekDates.filter(d=>done(toKey(d),h.id)).length;
+          return(
+            <div key={h.id} style={{marginBottom:10}}>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+                <span style={{color:"#9a9088",fontSize:12,fontFamily:"'Cormorant Garamond',serif"}}>{h.icon} {h.label}</span>
+                <span style={{color:h.color,fontSize:12}}>{count}/7</span>
+              </div>
+              <div style={{background:"#1a1712",borderRadius:2,height:3}}>
+                <div style={{background:h.color,width:`${Math.round(count/7*100)}%`,height:"100%",borderRadius:2,transition:"width 0.8s ease"}}/>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  /* ── MONTHLY ── */
+  const MonthlyView=()=>{
+    const mDates=getMonthDates(currentYear,currentMonth);
+    const fd=new Date(currentYear,currentMonth,1).getDay();
+    const offset=fd===0?6:fd-1;
+    const mAvg=Math.round(mDates.reduce((s,d)=>s+dayScore(toKey(d)),0)/mDates.length);
+    return(
+      <div style={S.view}>
+        <div style={S.nav}>
+          <button style={S.navBtn} onClick={()=>{let m=currentMonth-1,y=currentYear;if(m<0){m=11;y--;}setCurrentMonth(m);setCurrentYear(y);}}>‹</button>
+          <div style={{textAlign:"center"}}>
+            <div style={S.dateLabel}>{MONTHS_FULL[currentMonth]}</div>
+            <div style={S.dateSub}>{currentYear}</div>
+          </div>
+          <button style={S.navBtn} onClick={()=>{let m=currentMonth+1,y=currentYear;if(m>11){m=0;y++;}setCurrentMonth(m);setCurrentYear(y);}}>›</button>
+        </div>
+        <div style={{textAlign:"center",marginBottom:16}}>
+          <span style={{color:"#c8a96e",fontFamily:"'Cormorant Garamond',serif",fontSize:32,fontWeight:600}}>{mAvg}%</span>
+          <span style={{color:"#5a524a",fontSize:12,marginLeft:8}}>promedio mensual</span>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:4}}>
+          {DAYS_ES.map(d=><div key={d} style={{textAlign:"center",color:"#3a3530",fontSize:10,letterSpacing:"0.1em",paddingBottom:6}}>{d}</div>)}
+          {Array.from({length:offset},(_,i)=><div key={`e${i}`}/>)}
+          {mDates.map((d,i)=>{
+            const dk=toKey(d),isT=dk===todayKey,sc=dayScore(dk);
+            return(
+              <div key={i} style={{padding:"4px 3px",borderRadius:4,cursor:"pointer",minHeight:44,transition:"all 0.15s",background:isT?"#1f1c15":sc>0?`rgba(200,169,110,${(sc/100)*0.25})`:"transparent",border:isT?"1px solid #c8a96e60":"1px solid #1e1a16"}}
+                onClick={()=>{setCurrentDate(d);switchView("diario");}}>
+                <div style={{color:isT?"#c8a96e":sc>70?"#e8d8b0":"#4a4238",fontSize:11,fontFamily:"'Cormorant Garamond',serif"}}>{d.getDate()}</div>
+                {sc>0&&<div style={{color:"#c8a96e",fontSize:8,opacity:0.7}}>{sc}%</div>}
+                <div style={{display:"flex",flexWrap:"wrap",gap:1,marginTop:2}}>
+                  {HABITS.map(h=><div key={h.id} style={{width:4,height:4,borderRadius:"50%",background:done(dk,h.id)?h.color:"#1a1712"}}/>)}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  /* ── ANNUAL ── */
+  const AnnualView=()=>{
+    const yearData=Array.from({length:12},(_,m)=>getMonthDates(currentYear,m));
+    const allDays=yearData.flat();
+    const yearAvg=Math.round(allDays.reduce((s,d)=>s+dayScore(toKey(d)),0)/allDays.length);
+    let best=0,cur=0;
+    for(const d of allDays){ if(dayScore(toKey(d))>=50){cur++;best=Math.max(best,cur);}else cur=0; }
+    return(
+      <div style={S.view}>
+        <div style={S.nav}>
+          <button style={S.navBtn} onClick={()=>setCurrentYear(y=>y-1)}>‹</button>
+          <div style={{textAlign:"center"}}>
+            <div style={S.dateLabel}>{currentYear}</div>
+            <div style={S.dateSub}>Visión Anual</div>
+          </div>
+          <button style={S.navBtn} onClick={()=>setCurrentYear(y=>y+1)}>›</button>
+        </div>
+        <div style={{display:"flex",gap:16,justifyContent:"center",margin:"16px 0"}}>
+          {[{label:"Promedio",value:`${yearAvg}%`,color:"#c8a96e"},{label:"Mejor racha",value:`${best}d`,color:"#6ec8a0"}].map(s=>(
+            <div key={s.label} style={{background:"#111009",border:"1px solid #2a2520",borderRadius:8,padding:"12px 20px",textAlign:"center"}}>
+              <div style={{color:s.color,fontFamily:"'Cormorant Garamond',serif",fontSize:28,fontWeight:600}}>{s.value}</div>
+              <div style={{color:"#5a524a",fontSize:11}}>{s.label}</div>
+            </div>
+          ))}
+        </div>
+        {yearData.map((mDays,mi)=>{
+          const fd=new Date(currentYear,mi,1).getDay(), off=fd===0?6:fd-1;
+          const mAvg=Math.round(mDays.reduce((s,d)=>s+dayScore(toKey(d)),0)/mDays.length);
+          return(
+            <div key={mi} style={{marginBottom:16}}>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:6}}>
+                <span style={S.catLabel}>— {MONTHS_ES[mi].toUpperCase()}</span>
+                <span style={{color:mAvg>0?"#c8a96e":"#3a3530",fontSize:11}}>{mAvg}%</span>
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)",gap:2}}>
+                {Array.from({length:off},(_,i)=><div key={`e${i}`}/>)}
+                {mDays.map((d,di)=>{
+                  const dk=toKey(d),isT=dk===todayKey,sc=dayScore(dk);
+                  return(
+                    <div key={di} style={{aspectRatio:"1",borderRadius:2,cursor:"pointer",transition:"transform 0.15s",background:isT?"#c8a96e":sc>=80?"#c8a96e":sc>=50?"#7a6a3a":sc>0?"#2a2218":"#161412"}}
+                      onClick={()=>{setCurrentDate(d);switchView("diario");}} title={`${d.getDate()} ${MONTHS_ES[mi]}: ${sc}%`}/>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        <div style={{marginTop:16,display:"flex",alignItems:"center",gap:8,justifyContent:"center"}}>
+          <span style={{color:"#3a3530",fontSize:10}}>0%</span>
+          {[0,0.2,0.5,0.8,1].map((o,i)=>(
+            <div key={i} style={{width:12,height:12,borderRadius:2,background:o===0?"#161412":`rgba(200,169,110,${o})`}}/>
+          ))}
+          <span style={{color:"#c8a96e",fontSize:10}}>100%</span>
+        </div>
+      </div>
+    );
+  };
+
+  const tabs=[{id:"diario",label:"Día"},{id:"semanal",label:"Semana"},{id:"mensual",label:"Mes"},{id:"anual",label:"Año"}];
+
+  return(
+    <div style={{background:"#0d0b08",minHeight:"100vh",color:"#e8e0d0",fontFamily:"'Crimson Pro',serif",maxWidth:480,margin:"0 auto",paddingBottom:40}}>
+      <div style={{textAlign:"center",padding:"32px 20px 20px",borderBottom:"1px solid #1e1a16"}}>
+        <div style={{color:"#c8a96e",fontSize:28,marginBottom:8}}>◈</div>
+        <h1 style={{fontFamily:"'Cormorant Garamond',serif",fontSize:28,fontWeight:300,letterSpacing:"0.25em",color:"#e8e0d0",textTransform:"uppercase"}}>Habit Codex</h1>
+        <p style={{color:"#3a3530",fontSize:11,letterSpacing:"0.3em",marginTop:6,textTransform:"uppercase"}}>disciplina · constancia · crecimiento</p>
+      </div>
+      <div style={{display:"flex",borderBottom:"1px solid #1e1a16",position:"sticky",top:0,background:"#0d0b08",zIndex:10}}>
+        {tabs.map(v=>(
+          <button key={v.id} onClick={()=>switchView(v.id)}
+            style={{flex:1,padding:"14px 0",background:"transparent",border:"none",color:view===v.id?"#c8a96e":"#4a4238",fontFamily:"'Cormorant Garamond',serif",fontSize:13,letterSpacing:"0.15em",cursor:"pointer",textTransform:"uppercase",borderBottom:view===v.id?"2px solid #c8a96e":"2px solid transparent",transition:"color 0.2s"}}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+      <div key={animKey} className="view-anim">
+        {view==="diario"  && <DailyView/>}
+        {view==="semanal" && <WeeklyView/>}
+        {view==="mensual" && <MonthlyView/>}
+        {view==="anual"   && <AnnualView/>}
+      </div>
+    </div>
+  );
+}
+
+const S={
+  view:{padding:"20px 20px 0"},
+  nav:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:20},
+  navBtn:{background:"transparent",border:"1px solid #2a2520",color:"#5a524a",width:36,height:36,borderRadius:"50%",cursor:"pointer",fontSize:18,display:"flex",alignItems:"center",justifyContent:"center"},
+  dateLabel:{fontFamily:"'Cormorant Garamond',serif",fontSize:20,fontWeight:500},
+  dateSub:{color:"#4a4238",fontSize:12,marginTop:2},
+  catLabel:{color:"#3a3530",fontSize:10,letterSpacing:"0.3em",marginBottom:12,marginTop:4},
+  habitRow:{display:"flex",alignItems:"center",padding:"12px 14px",marginBottom:6,borderRadius:6,border:"1px solid #2a2520",cursor:"pointer",transition:"all 0.2s",background:"#0f0d0a"},
+  check:{width:20,height:20,borderRadius:4,border:"1px solid #3a3530",display:"flex",alignItems:"center",justifyContent:"center",transition:"all 0.2s"},
+};
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
